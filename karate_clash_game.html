@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Karate Clash — Dojo Challenge</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#10243b,#07111f);color:#fff;font-family:system-ui,Arial,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}
+main{width:min(960px,100%)}h1{text-align:center;margin:0 0 6px;font-size:clamp(25px,5vw,42px);letter-spacing:1px}.sub{text-align:center;color:#b9d6e9;margin:0 0 14px}
+.panel{background:#132b43;border:1px solid #42617a;border-radius:18px;padding:12px;box-shadow:0 16px 40px #0006}
+.hud{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0 4px 10px;font-weight:700}.bar{height:13px;background:#34495b;border-radius:20px;overflow:hidden;width:min(34vw,270px);margin-top:5px}.fill{height:100%;background:linear-gradient(90deg,#44df9a,#b6ef68);width:100%;transition:width .15s}.enemy .fill{background:linear-gradient(90deg,#ffb14a,#ff5c68)}
+canvas{width:100%;display:block;border-radius:12px;background:#b7e4ed;touch-action:none}
+.controls{display:flex;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}.group{display:flex;gap:8px;flex-wrap:wrap}
+button{border:0;border-radius:12px;padding:12px 16px;font-weight:800;font-size:15px;color:#10243b;background:#e9f5ff;box-shadow:0 4px 0 #91afc6;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #91afc6}.primary{background:#ffd166;box-shadow:0 4px 0 #b77e24}.hint{text-align:center;color:#c5d7e5;font-size:13px;margin:12px 4px 2px;line-height:1.5}
+#message{text-align:center;font-weight:800;color:#ffd166;min-height:24px;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>🥋 KARATE CLASH</h1><p class="sub">Dojo Challenge · Friendly arcade sparring</p>
+<section class="panel">
+<div class="hud">
+<div><div>YOU</div><div class="bar"><div id="playerBar" class="fill"></div></div></div>
+<div style="text-align:center">TIME <span id="time">60</span><br><small>SCORE <span id="score">0</span></small></div>
+<div class="enemy" style="text-align:right"><div>RIVAL</div><div class="bar"><div id="enemyBar" class="fill"></div></div></div>
+</div>
+<canvas id="game" width="900" height="430" aria-label="Cartoon karate sparring game"></canvas>
+<div id="message">Press START to enter the dojo!</div>
+<div class="controls">
+<div class="group">
+<button id="left">◀ LEFT</button><button id="right">RIGHT ▶</button>
+</div>
+<div class="group">
+<button id="block">🛡 BLOCK</button><button id="move" class="primary">🥋 TAG</button><button id="start" class="primary">START / RESTART</button>
+</div>
+</div>
+<p class="hint">Keyboard: ← → move · Space = block · Z = tag (score a point when close).<br>Mobile: use the buttons. This is a friendly, non-graphic dojo game.</p>
+</section>
+</main>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+const $=id=>document.getElementById(id);
+let running=false,seconds=60,score=0,p=100,e=100,px=245,ex=655,blocking=false,tagFlash=0,enemyFlash=0,last=0,raf=0;
+function reset(){running=true;seconds=60;score=0;p=e=100;px=245;ex=655;blocking=false;tagFlash=enemyFlash=0;last=performance.now();$('message').textContent='Fight with respect. Score by getting close and tagging!';update();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
+function update(){$('time').textContent=seconds;$('score').textContent=score;$('playerBar').style.width=p+'%';$('enemyBar').style.width=e+'%'}
+function roundRect(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function fighter(x,y,color,head,flip,flash,guard){
+ ctx.save();ctx.translate(x,y);ctx.scale(flip?-1:1,1);
+ // shadow
+ ctx.fillStyle='#52717a55';ctx.beginPath();ctx.ellipse(0,8,53,11,0,0,Math.PI*2);ctx.fill();
+ // legs and belt
+ ctx.strokeStyle='#203347';ctx.lineWidth=15;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(-13,-44);ctx.lineTo(-28,-5);ctx.moveTo(13,-44);ctx.lineTo(29,-5);ctx.stroke();
+ roundRect(-36,-91,72,51,9,flash?'#ffd166':color);
+ roundRect(-37,-57,74,8,3,'#24394c');roundRect(-5,-59,10,12,2,'#ffd166');
+ // head
+ ctx.fillStyle=head;ctx.beginPath();ctx.arc(0,-111,22,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#18283a';ctx.beginPath();ctx.arc(0,-121,22,Math.PI,Math.PI*2);ctx.fill();
+ // arms
+ ctx.strokeStyle=head;ctx.lineWidth=13;ctx.beginPath();
+ if(guard){ctx.moveTo(-25,-78);ctx.lineTo(-39,-104);ctx.moveTo(25,-78);ctx.lineTo(38,-105)}
+ else {ctx.moveTo(-25,-78);ctx.lineTo(-45,-62);ctx.moveTo(25,-78);ctx.lineTo(43,-88)}
+ ctx.stroke();
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(7,-112,3,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
+function draw(){
+ ctx.clearRect(0,0,900,430);
+ // sky and dojo
+ let g=ctx.createLinearGradient(0,0,0,430);g.addColorStop(0,'#9bd9e7');g.addColorStop(1,'#e7f1d6');ctx.fillStyle=g;ctx.fillRect(0,0,900,430);
+ ctx.fillStyle='#d4a66c';ctx.fillRect(0,0,900,90);ctx.fillStyle='#8b5e3c';ctx.fillRect(0,85,900,9);
+ for(let i=0;i<8;i++){ctx.fillStyle=i%2?'#f1d6a8':'#e8c38e';ctx.fillRect(i*115+8,12,98,60);ctx.strokeStyle='#8b5e3c';ctx.lineWidth=5;ctx.strokeRect(i*115+8,12,98,60)}
+ ctx.fillStyle='#8c6748';ctx.fillRect(0,300,900,130);
+ for(let i=0;i<9;i++){ctx.strokeStyle='#bd9369';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(i*110,300);ctx.lineTo(i*110+45,430);ctx.stroke()}
+ ctx.fillStyle='#fff7dd';ctx.fillRect(65,110,770,165);ctx.strokeStyle='#d3b98e';ctx.lineWidth=5;ctx.strokeRect(65,110,770,165);
+ ctx.fillStyle='#24445a';ctx.font='bold 30px system-ui';ctx.textAlign='center';ctx.fillText('DOJO ARENA',450,151);
+ ctx.fillStyle='#e9f6fa';ctx.fillRect(90,170,720,105);ctx.strokeStyle='#3b7183';ctx.lineWidth=5;ctx.strokeRect(90,170,720,105);
+ ctx.strokeStyle='#e0a34c';ctx.lineWidth=4;ctx.strokeRect(112,190,676,65);
+ ctx.fillStyle='#3d6a7b';ctx.font='bold 17px system-ui';ctx.fillText('RESPECT  •  DISCIPLINE  •  FOCUS',450,232);
+ fighter(px,302,'#f7f7f7','#d99b72',false,tagFlash>0,blocking);
+ fighter(ex,302,'#1d3654','#a96e4e',true,enemyFlash>0,false);
+ ctx.fillStyle='#20394b';ctx.font='bold 16px system-ui';ctx.fillText('YOU',px,350);ctx.fillText('RIVAL',ex,350);
+ ctx.textAlign='left';
+}
+function loop(now){if(!running)return;let dt=Math.min((now-last)/1000,.05);last=now;
+ if(now%1000<50){/* timer below uses elapsed accumulator */}
+ timerAcc+=dt;if(timerAcc>=1){let n=Math.floor(timerAcc);seconds=Math.max(0,seconds-n);timerAcc-=n;update()}
+ if(Math.abs(ex-px)>100){ex+=Math.sign(px-ex)*25*dt}
+ if(tagFlash>0)tagFlash-=dt;if(enemyFlash>0)enemyFlash-=dt;
+ draw();
+ if(seconds<=0||p<=0||e<=0){running=false;$('message').textContent= e<=0?'🏆 You win the dojo challenge!':p<=0?'Good match! Train and try again.':'Time up! Final score: '+score;return}
+ raf=requestAnimationFrame(loop)}
+let timerAcc=0;
+function move(d){if(!running)return;px=Math.max(115,Math.min(785,px+d*24));draw()}
+function tag(){if(!running)return;if(Math.abs(px-ex)<145){score+=10;e=Math.max(0,e-12);tagFlash=.25;$('message').textContent='Nice tag! +10 points';update()}else{$('message').textContent='Move closer before tagging!'}draw()}
+function block(on){blocking=on;draw()}
+$('start').onclick=()=>{timerAcc=0;reset()};
+$('left').onpointerdown=()=>move(-1);$('right').onpointerdown=()=>move(1);$('move').onclick=tag;
+$('block').onpointerdown=()=>block(true);$('block').onpointerup=()=>block(false);$('block').onpointerleave=()=>block(false);
+document.addEventListener('keydown',ev=>{if(ev.key==='ArrowLeft')move(-1);if(ev.key==='ArrowRight')move(1);if(ev.code==='Space'){ev.preventDefault();block(true)}if(ev.key.toLowerCase()==='z')tag()});
+document.addEventListener('keyup',ev=>{if(ev.code==='Space')block(false)});
+draw();
+</script>
+</body></html>
